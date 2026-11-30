@@ -544,11 +544,12 @@
             <div class="form-group"><label>Организация</label>
                 <select id="s-org"><option value="">— Выберите организацию —</option></select>
             </div>
+            <div class="form-group" id="s-org-custom-group" style="display:none;"><label id="s-org-custom-label">Название организации (добавится в список организаций)</label><input type="text" id="s-org-custom" placeholder="ТОО «Название»"></div>
             <div class="form-group"><label>Место прохождения практики (отдел)</label><input type="text" id="s-department" placeholder="Отдел кадров"></div>
             <div class="form-group"><label>Дата прибытия (туда)</label><input type="date" id="s-depart-date"></div>
-            <div class="form-group"><label>Время прибытия</label><input type="time" id="s-depart-time"></div>
+            <input type="hidden" id="s-depart-time">
             <div class="form-group"><label>Дата убытия (обратно)</label><input type="date" id="s-return-date"></div>
-            <div class="form-group"><label>Время убытия</label><input type="time" id="s-return-time"></div>
+            <input type="hidden" id="s-return-time">
             <div class="modal-referral-box" id="modal-referral-box">
                 <div class="modal-referral-title" id="modal-ref-title">📄 Направление на практику (Word .docx)</div>
                 <div class="modal-referral-row">
@@ -1346,6 +1347,7 @@
                 orgFilter.innerHTML += `<option value="${o.id}">${o.name}</option>`;
                 sOrg.innerHTML += `<option value="${o.id}">${o.type} — ${o.name}</option>`;
             });
+            sOrg.innerHTML += `<option value="custom">✏️ ${currentLang === 'ru' ? 'Другая организация (вписать вручную)' : 'Басқа ұйым (қолмен енгізу)'}</option>`;
 
             // Groups dropdown
             const groupFilter = document.getElementById('filter-group');
@@ -1577,11 +1579,11 @@
                         <div class="dates">
                             <div class="date-item">
                                 <div class="date-label">${currentLang === 'ru' ? 'Прибытие' : 'Келу'}</div>
-                                <div>${formatDate(s.departDate)} ${formatTime(s.departTime)}</div>
+                                <div>${formatDate(s.departDate)}</div>
                             </div>
                             <div class="date-item">
                                 <div class="date-label">${currentLang === 'ru' ? 'Убытие' : 'Кету'}</div>
-                                <div>${formatDate(s.returnDate)} ${formatTime(s.returnTime)}</div>
+                                <div>${formatDate(s.returnDate)}</div>
                             </div>
                         </div>
                         <div class="referral-bar" onclick="event.stopPropagation()">
@@ -1651,7 +1653,9 @@
                 document.getElementById('s-depart-time').value = '';
                 document.getElementById('s-return-date').value = '';
                 document.getElementById('s-return-time').value = '';
+                document.getElementById('s-org-custom').value = '';
             }
+            toggleStudentOrgCustom();
             document.getElementById('s-ref-lang').value = currentLang;
             const delBtn = document.getElementById('delete-student');
             delBtn.style.display = edit ? 'block' : 'none';
@@ -1721,8 +1725,36 @@
             renderCurrent();
         }
 
+        function toggleStudentOrgCustom() {
+            const custom = document.getElementById('s-org').value === 'custom';
+            document.getElementById('s-org-custom-group').style.display = custom ? 'block' : 'none';
+            document.getElementById('s-org-custom-label').textContent = currentLang === 'ru'
+                ? 'Название организации (добавится в список организаций)' : 'Ұйым атауы (ұйымдар тізіміне қосылады)';
+            if (!custom) document.getElementById('s-org-custom').value = '';
+        }
+
+        // Возвращает id организации; если выбрано «Другая» — находит по названию или создаёт новую.
+        // undefined — выбрана «Другая», но название не вписано
+        function resolveStudentOrgId() {
+            const v = document.getElementById('s-org').value;
+            if (v !== 'custom') return v ? Number(v) : null;
+            const name = document.getElementById('s-org-custom').value.trim().replace(/\s+/g, ' ');
+            if (!name) return undefined;
+            let org = findOrgByName(name);
+            if (!org) {
+                org = { id: Date.now(), type: 'ТОО', name: name, bin: '', head: '', headPosition: '', address: '', phone: '' };
+                organizations.push(org);
+            }
+            return org.id;
+        }
+
         function saveStudent() {
             const courseVal = document.getElementById('s-course').value;
+            if (!document.getElementById('s-surname').value.trim() || !document.getElementById('s-name').value.trim()) {
+                return alert(currentLang === 'ru' ? 'Укажите фамилию и имя' : 'Тегі мен атын енгізіңіз');
+            }
+            const orgIdResolved = resolveStudentOrgId();
+            if (orgIdResolved === undefined) return alert(currentLang === 'ru' ? 'Впишите название организации' : 'Ұйымның атауын енгізіңіз');
             const data = {
                 surname: document.getElementById('s-surname').value.trim(),
                 name: document.getElementById('s-name').value.trim(),
@@ -1731,7 +1763,7 @@
                 group: document.getElementById('s-group').value.trim(),
                 planDate: document.getElementById('s-plan-date').value || getPlanDateForCourse(courseVal),
                 spec: document.getElementById('s-spec').value,
-                orgId: document.getElementById('s-org').value ? Number(document.getElementById('s-org').value) : null,
+                orgId: orgIdResolved,
                 department: document.getElementById('s-department').value.trim(),
                 departDate: document.getElementById('s-depart-date').value,
                 departTime: document.getElementById('s-depart-time').value,
@@ -1805,9 +1837,7 @@
                     'Телефон': o.phone || '',
                     'Отдел / Место практики': s.department || '',
                     'Дата прибытия': s.departDate || '',
-                    'Время прибытия': s.departTime || '',
-                    'Дата возвращения': s.returnDate || '',
-                    'Время возвращения': s.returnTime || ''
+                    'Дата возвращения': s.returnDate || ''
                 };
             });
 
@@ -2180,6 +2210,29 @@
 
         function getCurrentModalStudentData() {
             const courseVal = document.getElementById('s-course').value;
+            let modalOrgId = null;
+            if (document.getElementById('s-org').value === 'custom') {
+                const before = organizations.length;
+                const rid = resolveStudentOrgId();
+                modalOrgId = rid === undefined ? null : rid;
+                if (rid !== undefined && organizations.length > before) {
+                    const o = organizations[organizations.length - 1];
+                    const sel = document.getElementById('s-org');
+                    const opt = document.createElement('option');
+                    opt.value = String(o.id);
+                    opt.textContent = `${o.type} — ${o.name}`;
+                    sel.insertBefore(opt, sel.querySelector('option[value="custom"]'));
+                    sel.value = String(o.id);
+                    toggleStudentOrgCustom();
+                    saveData();
+                } else if (rid !== undefined) {
+                    document.getElementById('s-org').value = String(rid);
+                    toggleStudentOrgCustom();
+                }
+            } else {
+                const v = document.getElementById('s-org').value;
+                modalOrgId = v ? Number(v) : null;
+            }
             return {
                 id: editingStudentId || null,
                 surname: document.getElementById('s-surname').value.trim(),
@@ -2189,7 +2242,7 @@
                 group: document.getElementById('s-group').value.trim(),
                 planDate: document.getElementById('s-plan-date').value || getPlanDateForCourse(courseVal),
                 spec: document.getElementById('s-spec').value,
-                orgId: document.getElementById('s-org').value ? Number(document.getElementById('s-org').value) : null,
+                orgId: modalOrgId,
                 department: document.getElementById('s-department').value.trim(),
                 departDate: document.getElementById('s-depart-date').value,
                 departTime: document.getElementById('s-depart-time').value,
@@ -2212,6 +2265,7 @@
             tab.onclick = () => switchTab(tab.dataset.tab);
         });
 
+        document.getElementById('s-org').onchange = toggleStudentOrgCustom;
         document.getElementById('filter-course').onchange = renderStudents;
         document.getElementById('filter-spec').onchange = renderStudents;
         document.getElementById('filter-org').onchange = renderStudents;
@@ -2565,7 +2619,6 @@
         function prefillStudentFromRequest(id) {
             const r = allRequests.find(x => x.id === id);
             if (!r) return;
-            if (!r.orgId && r.orgName) alert(at('customOrgHint').replace('{n}', r.orgName));
             openStudentModal(false);
             const parts = String(r.fullName || '').trim().split(/\s+/);
             const course = r.course || '2';
@@ -2576,7 +2629,10 @@
             $id('s-group').value = r.group || '';
             $id('s-plan-date').value = getPlanDateForCourse(course);
             $id('s-spec').value = r.spec || '';
-            $id('s-org').value = r.orgId ? String(r.orgId) : '';
+            if (r.orgId) { $id('s-org').value = String(r.orgId); }
+            else if (r.orgName) { $id('s-org').value = 'custom'; $id('s-org-custom').value = r.orgName; }
+            else { $id('s-org').value = ''; }
+            toggleStudentOrgCustom();
             $id('s-depart-date').value = r.dateFrom || '';
             $id('s-return-date').value = r.dateTo || '';
             window.__approvingRequestId = id;
