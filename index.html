@@ -1984,7 +1984,9 @@
             const bold = opts.bold ? '<w:b/><w:bCs/>' : '';
             const italic = opts.italic ? '<w:i/><w:iCs/>' : '';
             const underline = opts.underline ? '<w:u w:val="single"/>' : '';
-            const sz = (opts.size || 11) * 2;
+            // Единый размер шрифта: основной текст всегда 11 pt, мелкие пояснения под линиями (до 9 pt) не трогаем
+            const normSize = (v) => (v && v < 9 ? v : 11);
+            const sz = normSize(opts.size) * 2;
             const font = opts.font || 'Times New Roman';
 
             const runs = Array.isArray(text) ? text : [{ text, bold: opts.bold, italic: opts.italic, underline: opts.underline }];
@@ -1992,11 +1994,11 @@
                 const rBold = r.bold ? '<w:b/><w:bCs/>' : '';
                 const rItalic = r.italic ? '<w:i/><w:iCs/>' : '';
                 const rUnder = r.underline ? '<w:u w:val="single"/>' : '';
-                const rSz = (r.size || opts.size || 11) * 2;
-                return `<w:r><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>${rBold}${rItalic}${rUnder}<w:sz w:val="${rSz}"/><w:szCs w:val="${rSz}"/></w:rPr><w:t xml:space="preserve">${escapeXml(r.text)}</w:t></w:r>`;
+                const rSz = normSize(r.size || opts.size) * 2;
+                return `<w:r><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/>${rBold}${rItalic}${rUnder}<w:sz w:val="${rSz}"/><w:szCs w:val="${rSz}"/></w:rPr><w:t xml:space="preserve">${escapeXml(r.text)}</w:t></w:r>`;
             }).join('');
 
-            return `<w:p><w:pPr>${align}<w:spacing w:before="${spacingBefore}" w:after="${spacingAfter}" w:line="${line}" w:lineRule="auto"/></w:pPr>${runsXml}</w:p>`;
+            return `<w:p><w:pPr>${align}<w:spacing w:before="${spacingBefore}" w:after="${spacingAfter}" w:line="${line}" w:lineRule="auto"/><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr></w:pPr>${runsXml}</w:p>`;
         }
 
         function buildLogoParagraphXml() {
@@ -2150,6 +2152,7 @@
   <Default Extension="xml" ContentType="application/xml"/>
   <Default Extension="png" ContentType="image/png"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
 </Types>`;
 
             const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -2160,7 +2163,21 @@
             const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`;
+
+            const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults>
+    <w:rPrDefault><w:rPr>
+      <w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/>
+      <w:sz w:val="22"/><w:szCs w:val="22"/>
+      <w:lang w:val="ru-RU" w:eastAsia="ru-RU" w:bidi="ar-SA"/>
+    </w:rPr></w:rPrDefault>
+    <w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault>
+  </w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
+</w:styles>`;
 
             let innerBody = '';
             if (langMode === 'both') {
@@ -2185,6 +2202,7 @@
             zip.folder('_rels').file('.rels', rootRels);
             const wordFolder = zip.folder('word');
             wordFolder.file('document.xml', documentXml);
+            wordFolder.file('styles.xml', stylesXml);
             wordFolder.folder('_rels').file('document.xml.rels', docRels);
             wordFolder.folder('media').file('logo.png', COLLEGE_LOGO_BASE64, { base64: true });
 
