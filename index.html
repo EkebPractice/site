@@ -3,7 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="app-version" content="20261201-054131">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0a0e1a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Практика ЕКЕВ">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/png" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="app-version" content="20261201-pwa1">
     <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
     <title>Практика ЕКЕВ — Портал производственной практики</title>
     <meta name="description" content="Официальный сайт для прохождения и учета производственной практики студентов колледжа ЕКЕВ.">
@@ -2906,6 +2914,14 @@
         // Init
         setupAuthUI();
         bootAuth();
+    </script>
+    <script>
+        // PWA: service worker (офлайн-оболочка и установка на экран)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('SW не зарегистрирован', e); });
+            });
+        }
     </script>
 </body>
 </html>
