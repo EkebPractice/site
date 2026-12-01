@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="app-version" content="20261201-054131">
+    <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
     <title>Практика ЕКЕВ — Портал производственной практики</title>
     <meta name="description" content="Официальный сайт для прохождения и учета производственной практики студентов колледжа ЕКЕВ.">
     <meta property="og:title" content="Практика ЕКЕВ">
@@ -2862,6 +2864,44 @@
             $id('req-filter-status').onchange = renderRequests;
             $id('req-search').oninput = renderRequests;
         }
+
+        // ======================= АВТООБНОВЛЕНИЕ САЙТА =======================
+        // Раз в минуту (и при возврате на вкладку) сверяем версию страницы с сервером.
+        // Если вышла новая — страница обновляется сама (когда не открыто окно и не идёт ввод), иначе показываем кнопку.
+        function showUpdateBanner() {
+            if (document.getElementById('update-banner')) return;
+            const b = document.createElement('div');
+            b.id = 'update-banner';
+            b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10000;background:var(--card,#141a2c);color:var(--text,#fff);border:1px solid var(--accent,#00e5ff);border-radius:14px;padding:10px 14px;display:flex;gap:12px;align-items:center;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:92vw;';
+            const t = document.createElement('span');
+            t.textContent = currentLang === 'kk' ? 'Сайттың жаңа нұсқасы бар' : 'Доступна новая версия сайта';
+            const btn = document.createElement('button');
+            btn.className = 'small-btn';
+            btn.textContent = currentLang === 'kk' ? 'Жаңарту' : 'Обновить';
+            btn.onclick = () => location.reload();
+            b.appendChild(t); b.appendChild(btn);
+            document.body.appendChild(b);
+        }
+        async function checkForUpdate() {
+            try {
+                const meta = document.querySelector('meta[name="app-version"]');
+                if (!meta) return;
+                const r = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
+                if (!r.ok) return;
+                const m = (await r.text()).match(/name="app-version" content="([^"]+)"/);
+                if (!m || m[1] === meta.content) return;
+                const ae = document.activeElement;
+                const busy = document.querySelector('.modal.show') || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
+                let already = false;
+                try { already = sessionStorage.getItem('reloaded-for') === m[1]; } catch (e) { /* sessionStorage недоступен */ }
+                if (busy || already) { showUpdateBanner(); return; }
+                try { sessionStorage.setItem('reloaded-for', m[1]); } catch (e) { /* ignore */ }
+                location.reload();
+            } catch (e) { /* нет сети — проверим в следующий раз */ }
+        }
+        setTimeout(checkForUpdate, 3000);
+        setInterval(checkForUpdate, 60000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 
         // Init
         setupAuthUI();
